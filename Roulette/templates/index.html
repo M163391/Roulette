@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Roulette Game</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #0f172a;
+            color: white;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        .container {
+            background: #1e293b;
+            padding: 25px;
+            border-radius: 12px;
+            width: 400px;
+        }
+
+        input {
+            width: 100%;
+            padding: 10px;
+            margin: 5px 0;
+            border-radius: 6px;
+            border: none;
+        }
+
+        button {
+            width: 100%;
+            padding: 10px;
+            margin-top: 8px;
+            border-radius: 6px;
+            border: none;
+            background: #38bdf8;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        button:hover {
+            background: #0ea5e9;
+        }
+
+        #status {
+            text-align: center;
+            margin-top: 10px;
+            color: #a5f3fc;
+        }
+
+        #output {
+            margin-top: 10px;
+            white-space: pre-line;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>🎮 Roulette Game</h1>
+
+    <button onclick="createRoom()">Create Room</button>
+
+    <input id="roomId" placeholder="Room ID">
+    <input id="name" placeholder="Your Name">
+    <button onclick="joinRoom()">Join Room</button>
+
+    <hr>
+
+    <h2>Start Game</h2>
+
+    <input id="range" placeholder="Max number (e.g. 6)">
+    <button onclick="startGame()">Start</button>
+
+    <hr>
+
+    <h2>Play</h2>
+
+    <input id="choice" placeholder="Pick number">
+    <button onclick="playTurn()">Submit</button>
+
+    <h3 id="status">Waiting...</h3>
+    <p id="output"></p>
+
+</div>
+
+<script>
+
+let room = "";
+
+function setStatus(msg) {
+    document.getElementById("status").innerText = msg;
+}
+
+async function createRoom() {
+    let res = await fetch("/create_room", { method: "POST" });
+    let data = await res.json();
+
+    room = data.room_id;
+    document.getElementById("roomId").value = room;
+
+    setStatus("Room created: " + room);
+}
+
+async function joinRoom() {
+    let roomId = document.getElementById("roomId").value;
+    let name = document.getElementById("name").value;
+
+    if (!roomId || !name) {
+        setStatus("Enter room ID and name");
+        return;
+    }
+
+    let res = await fetch("/join_room", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ room_id: roomId, name: name })
+    });
+
+    let data = await res.json();
+
+    if (data.error) {
+        setStatus(data.error);
+        return;
+    }
+
+    room = roomId;
+
+    setStatus("Joined room " + roomId);
+    document.getElementById("output").innerText =
+        "Players: " + data.players.join(", ");
+}
+
+async function startGame() {
+    if (!room) {
+        setStatus("No room yet");
+        return;
+    }
+
+    let range = parseInt(document.getElementById("range").value);
+
+    if (isNaN(range) || range < 2) {
+        setStatus("Enter valid number ≥ 2");
+        return;
+    }
+
+    let res = await fetch("/start", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+            room_id: room,
+            range: range
+        })
+    });
+
+    let data = await res.json();
+
+    if (data.error) {
+        setStatus(data.error);
+        return;
+    }
+
+    setStatus("Game started");
+}
+
+async function playTurn() {
+    if (!room) {
+        setStatus("No room yet");
+        return;
+    }
+
+    let choice = parseInt(document.getElementById("choice").value);
+
+    if (isNaN(choice)) {
+        setStatus("Enter valid number");
+        return;
+    }
+
+    let res = await fetch("/play", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+            room_id: room,
+            choice: choice
+        })
+    });
+
+    let data = await res.json();
+
+    if (data.error) {
+        setStatus(data.error);
+        return;
+    }
+
+    if (data.winner) {
+        setStatus("Winner: " + data.winner);
+        return;
+    }
+
+    setStatus(data.current_player + "'s turn");
+
+    document.getElementById("output").innerText =
+        data.result + "\nPlayers: " + data.active.join(", ");
+}
+
+</script>
+
+</body>
+</html>
